@@ -141,8 +141,8 @@ The app natively understands **6 languages and code-mixed speech**:
 When the signal-to-noise ratio is too low, the app **does not fail silently**. It vibrates the phone, displays an animated ear-cupping icon, and speaks:
 > *"It is a bit noisy here. Please bring the phone closer to your mouth and say your destination again."*
 
-### 📍 Missing Origin (GPS Fallback)
-If the user says only *"To Whitefield"* without specifying a starting point, the app auto-infers the nearest stop via GPS.
+### 📍 Missing Origin (Current Prototype Behavior)
+The starting location is currently **hardcoded to Indiranagar**. If a user says only *"To Whitefield"* or selects a destination without saying where they are starting, the app routes from Indiranagar. Live GPS detection is not implemented yet. When a user states an origin, such as *"I want to go Whitefield from Majestic,"* the spoken origin is used instead.
 
 ### ❓ Ambiguous Destinations
 For stops with multiple hubs (e.g., Electronic City Phase 1 vs Phase 2), the app shows **exactly 2 large visual cards** with landmark descriptions and asks the user to tap or say "1" or "2". **Never asks to type.**
@@ -183,9 +183,19 @@ Tickets are **cached in `localStorage` immediately** upon payment confirmation. 
 git clone https://github.com/Vamshi434Krishna/namma-voice-ticket.git
 cd namma-voice-ticket
 
-# Install dependencies
-npm install
+# Install locked dependencies
+npm ci
 ```
+
+### Run with Docker Compose
+
+Docker builds and serves the production app. No `.env` file or API keys are required.
+
+```bash
+docker compose up --build
+```
+
+Open **http://localhost:3000**. The Compose setup serves the app on port `3000`. Stop it with `Ctrl+C`, or run `docker compose down` in another terminal.
 
 ### Run Development Server
 
