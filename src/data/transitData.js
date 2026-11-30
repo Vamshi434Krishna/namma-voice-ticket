@@ -1,5 +1,5 @@
 // Comprehensive Bangalore Transit Data for Namma Voice Ticket
-// Covers 15 Major Bangalore Hubs, Metro Lines, BMTC Routes, and Colloquial Aliases
+// Covers 15 Major Bangalore Hubs, Metro Lines, BMTC Routes, and Multilingual Aliases (Kannada & English)
 
 export const BANGALORE_HUBS = [
   {
@@ -8,10 +8,11 @@ export const BANGALORE_HUBS = [
     kannadaName: "ಮೆಜೆಸ್ಟಿಕ್ (ಕೆಂಪೇಗೌಡ)",
     aliases: [
       "majestic", "kempegowda", "kempegowda bus stand", "city railway station",
-      "ksr railway", "kg station", "railway station", "majestic stand", "interchange"
+      "ksr railway", "kg station", "railway station", "majestic stand", "interchange",
+      "kbs", "sangam", "ಕೆಂಪೇಗೌಡ", "ಮೆಜೆಸ್ಟಿಕ್", "ರೈಲ್ವೆ ನಿಲ್ದಾಣ", "ಕೆಎಸ್ಆರ್"
     ],
     metroLine: "Purple & Green Line Interchange",
-    metroColor: "#800080", // Purple/Green
+    metroColor: "#800080",
     busHub: "Kempegowda Bus Station (Terminal 1-4)",
     popularBuses: ["500D", "335E", "365", "G-4", "201G", "V-356Z", "SBS-1K"],
     landmarks: "Sangam Theatre, City Railway Station, Shantala Silk",
@@ -25,7 +26,8 @@ export const BANGALORE_HUBS = [
     kannadaName: "ಇಂದಿರಾನಗರ",
     aliases: [
       "indiranagar", "indira nagar", "100ft road", "cmh road", "chinmaya mission",
-      "defense colony", "indiranagar metro", "100 feet road"
+      "defense colony", "indiranagar metro", "100 feet road", "100ft",
+      "ಇಂದಿರಾನಗರ", "ಇಂದಿರಾ ನಗರ", "ಸಿಎಂಎಚ್", "ಸಿಎಂಎಚ್ ರಸ್ತೆ"
     ],
     metroLine: "Purple Line",
     metroColor: "#7B1FA2",
@@ -42,7 +44,8 @@ export const BANGALORE_HUBS = [
     kannadaName: "ಕೋರಮಂಗಲ",
     aliases: [
       "koramangala", "sony world", "sony world signal", "forum mall", "80ft road",
-      "koramangala 5th block", "koramangala checkpost", "st johns", "water tank"
+      "koramangala 5th block", "koramangala checkpost", "st johns", "water tank",
+      "kora", "ಕೋರಮಂಗಲ", "ಸೋನಿ ವರ್ಲ್ಡ್", "ಫೋರಂ"
     ],
     metroLine: "Yellow Line (Nearby Dairy Circle / Silk Board)",
     metroColor: "#FBC02D",
@@ -58,8 +61,9 @@ export const BANGALORE_HUBS = [
     name: "Whitefield",
     kannadaName: "ವೈಟ್‌ಫೀಲ್ಡ್ (ಐಟಿಪಿಎಲ್)",
     aliases: [
-      "whitefield", "itpl", "hope farm", "kadugodi", "channasandra",
-      "pattandur agrahara", "vaidehi", "gr tech park"
+      "whitefield", "white field", "itpl", "hope farm", "kadugodi", "channasandra",
+      "pattandur agrahara", "vaidehi", "gr tech park", "white feild",
+      "ವೈಟ್‌ಫೀಲ್ಡ್", "ವೈಟ್ ಫೀಲ್ಡ್", "ಐಟಿಪಿಎಲ್", "ಕಾಡುಗೋಡಿ", "ಹೋಪ್ ಫಾರ್ಮ್"
     ],
     metroLine: "Purple Line",
     metroColor: "#7B1FA2",
@@ -75,8 +79,9 @@ export const BANGALORE_HUBS = [
     name: "Electronic City",
     kannadaName: "ಎಲೆಕ್ಟ್ರಾನಿಕ್ ಸಿಟಿ",
     aliases: [
-      "electronic city", "e-city", "ecity", "phase 1", "phase 2", "infy gate",
-      "wipro gate", "toll gate", "velankani", "electronic city flyover"
+      "electronic city", "e-city", "ecity", "e city", "phase 1", "phase 2", "infy gate",
+      "wipro gate", "toll gate", "velankani", "electronic city flyover", "electronic",
+      "ಎಲೆಕ್ಟ್ರಾನಿಕ್ ಸಿಟಿ", "ಎಲೆಕ್ಟ್ರಾನಿಕ್ಸ್ ಸಿಟಿ", "ಇ-ಸಿಟಿ", "ಇ ಸಿಟಿ"
     ],
     hasAmbiguity: true,
     ambiguityOptions: [
@@ -98,7 +103,8 @@ export const BANGALORE_HUBS = [
     kannadaName: "ಸಿಲ್ಕ್ ಬೋರ್ಡ್",
     aliases: [
       "silk board", "silkboard", "central silk board", "silk board junction",
-      "madiwala flyover", "csb"
+      "madiwala flyover", "csb", "silk",
+      "ಸಿಲ್ಕ್ ಬೋರ್ಡ್", "ಸಿಲ್ಕ್ಬೋರ್ಡ್", "ಸಿಲ್ಕ್ ಬೋರ್ಡ್ ಜಂಕ್ಷನ್", "ಮಡಿವಾಳ"
     ],
     metroLine: "Yellow & Blue Line Interchange",
     metroColor: "#FBC02D",
@@ -115,7 +121,8 @@ export const BANGALORE_HUBS = [
     kannadaName: "ಜಯನಗರ",
     aliases: [
       "jayanagar", "jayanagar 4th block", "jaya nagar", "south end circle",
-      "jayanagar ttmc", "4th block bus stand", "cool joint"
+      "jayanagar ttmc", "4th block bus stand", "cool joint", "4th block",
+      "ಜಯನಗರ", "ಜಯ ನಗರ", "೪ನೇ ಬ್ಲಾಕ್", "ಸೌತ್ ಎಂಡ್"
     ],
     metroLine: "Green Line",
     metroColor: "#2E7D32",
@@ -132,7 +139,8 @@ export const BANGALORE_HUBS = [
     kannadaName: "ಮಲ್ಲೇಶ್ವರಂ",
     aliases: [
       "malleshwaram", "malleswaram", "sampige road", "8th cross", "18th cross",
-      "margosa road", "malleshwaram circle", "mantri square"
+      "margosa road", "malleshwaram circle", "mantri square", "ctr",
+      "ಮಲ್ಲೇಶ್ವರಂ", "ಮಲ್ಲೇಶ್ವರ", "ಸಂಪಿಗೆ ರಸ್ತೆ", "೮ನೇ ಕ್ರಾಸ್"
     ],
     metroLine: "Green Line (Sampige Road / Srirampura)",
     metroColor: "#2E7D32",
@@ -149,7 +157,8 @@ export const BANGALORE_HUBS = [
     kannadaName: "ಹೆಬ್ಬಾಳ",
     aliases: [
       "hebbal", "hebbala", "hebbal flyover", "esteem mall", "hebbal lake",
-      "airport road flyover", "manyata junction"
+      "airport road flyover", "manyata junction", "hebbal bridge",
+      "ಹೆಬ್ಬಾಳ", "ಹೆಬ್ಬಾಲ್", "ಎಸ್ಟೀಮ್ ಮಾಲ್"
     ],
     metroLine: "Blue Line (Upcoming Airport Line)",
     metroColor: "#0288D1",
@@ -166,7 +175,8 @@ export const BANGALORE_HUBS = [
     kannadaName: "ಯಲಹಂಕ",
     aliases: [
       "yelahanka", "yelahanka nes", "yelahanka old town", "yelahanka satellite town",
-      "nes office", "kogilu cross", "puttenahalli"
+      "nes office", "kogilu cross", "puttenahalli",
+      "ಯಲಹಂಕ", "ಯಲಹಂಕ ಎನ್ಇಎಸ್", "ಉಪನಗರ"
     ],
     metroLine: "Blue Line (Airport Line Station)",
     metroColor: "#0288D1",
@@ -183,7 +193,8 @@ export const BANGALORE_HUBS = [
     kannadaName: "ಕೆಂಗೇರಿ",
     aliases: [
       "kengeri", "kengeri satellite town", "kengeri bus stand", "kengeri metro",
-      "mysore road terminal", "rajarajeshwari gate"
+      "mysore road terminal", "rajarajeshwari gate", "kengeri satellite",
+      "ಕೆಂಗೇರಿ", "ಕೆಂಗೇರಿ ಉಪನಗರ", "ಮೈಸೂರು ರಸ್ತೆ"
     ],
     metroLine: "Purple Line",
     metroColor: "#7B1FA2",
@@ -200,7 +211,8 @@ export const BANGALORE_HUBS = [
     kannadaName: "ಬನಶಂಕರಿ",
     aliases: [
       "banashankari", "bsk", "banashankari ttmc", "banashankari temple",
-      "bsk 2nd stage", "kanakapura road"
+      "bsk 2nd stage", "kanakapura road", "banasankari",
+      "ಬನಶಂಕರಿ", "ಬಿಎಸ್ಕೆ", "ಬನಶಂಕರಿ ದೇವಸ್ಥಾನ"
     ],
     metroLine: "Green Line",
     metroColor: "#2E7D32",
@@ -217,7 +229,8 @@ export const BANGALORE_HUBS = [
     kannadaName: "ಮಾರತ್‌ಹಳ್ಳಿ",
     aliases: [
       "marathahalli", "marathalli", "marathahalli bridge", "innovative multiplex",
-      "kalamandir", "marathahalli market", "outer ring road bridge"
+      "kalamandir", "marathahalli market", "outer ring road bridge", "marathhalli",
+      "ಮಾರತ್‌ಹಳ್ಳಿ", "ಮಾರತಹಳ್ಳಿ", "ಮಾರತ್ ಹಳ್ಳಿ", "ಬ್ರಿಡ್ಜ್"
     ],
     metroLine: "Blue Line (ORR Line Station)",
     metroColor: "#0288D1",
@@ -234,7 +247,8 @@ export const BANGALORE_HUBS = [
     kannadaName: "ಎಂ ಜಿ ರಸ್ತೆ",
     aliases: [
       "mg road", "m g road", "mahatma gandhi road", "brigade road", "trinity",
-      "church street", "utility building", "cauvery emporium"
+      "church street", "utility building", "cauvery emporium", "mg",
+      "ಎಂ ಜಿ ರಸ್ತೆ", "ಎಂ.ಜಿ. ರಸ್ತೆ", "ಬ್ರಿಗೇಡ್ ರಸ್ತೆ", "ಟ್ರಿನಿಟಿ"
     ],
     metroLine: "Purple Line & Pink Line (Interchange)",
     metroColor: "#7B1FA2",
@@ -251,7 +265,8 @@ export const BANGALORE_HUBS = [
     kannadaName: "ಯಶವಂತಪುರ",
     aliases: [
       "yeshwantpur", "yeshwanthpur", "yesvantpur", "railway station yeshwantpur",
-      "apmc yard", "govardhan theatre", "peenya entry"
+      "apmc yard", "govardhan theatre", "peenya entry", "yeshwanthapur",
+      "ಯಶವಂತಪುರ", "ಯಶವಂತಪುರ್", "ಎಪಿಎಂಸಿ"
     ],
     metroLine: "Green Line",
     metroColor: "#2E7D32",

@@ -1,5 +1,5 @@
 // Speech Recognition and Multilingual Neural Text-To-Speech (TTS) Engine
-// Includes aggressive noise detection / VAD simulation and haptic feedback
+// Includes robust transcript buffering, graceful error recovery, and haptic feedback
 
 class VoiceController {
   constructor() {
@@ -7,6 +7,7 @@ class VoiceController {
     this.synthesis = typeof window !== "undefined" ? window.speechSynthesis : null;
     this.isListening = false;
     this.lastSpokenText = "";
+    this.bufferedTranscript = "";
     this.onResultCallback = null;
     this.onErrorCallback = null;
     this.onStateChangeCallback = null;
@@ -22,10 +23,11 @@ class VoiceController {
       this.recognition = new SpeechRecognition();
       this.recognition.continuous = false;
       this.recognition.interimResults = true;
-      this.recognition.lang = "en-IN"; // Dynamic switcher
+      this.recognition.lang = "en-IN";
 
       this.recognition.onstart = () => {
         this.isListening = true;
+        this.bufferedTranscript = "";
         this.vibrate([40]);
         if (this.onStateChangeCallback) this.onStateChangeCallback(true);
       };
@@ -34,23 +36,29 @@ class VoiceController {
         let interimTranscript = "";
         let finalTranscript = "";
 
-        for (let i = event.resultIndex; i < event.results.length; ++i) {
+        for (let i = 0; i < event.results.length; ++i) {
           if (event.results[i].isFinal) {
-            finalTranscript += event.results[i][0].transcript;
+            finalTranscript += event.results[i][0].transcript + " ";
           } else {
-            interimTranscript += event.results[i][0].transcript;
+            interimTranscript += event.results[i][0].transcript + " ";
           }
         }
 
-        if (this.onResultCallback) {
+        const candidateText = (finalTranscript || interimTranscript).trim();
+        if (candidateText) {
+          this.bufferedTranscript = candidateText;
+        }
+
+        if (this.onResultCallback && candidateText) {
           this.onResultCallback({
-            text: finalTranscript || interimTranscript,
+            text: candidateText,
             isFinal: !!finalTranscript
           });
         }
       };
 
       this.recognition.onerror = (event) => {
+        console.warn("Speech Recognition notice:", event.error);
         this.isListening = false;
         if (this.onStateChangeCallback) this.onStateChangeCallback(false);
         if (this.onErrorCallback) this.onErrorCallback(event.error);
@@ -59,6 +67,17 @@ class VoiceController {
       this.recognition.onend = () => {
         this.isListening = false;
         if (this.onStateChangeCallback) this.onStateChangeCallback(false);
+
+        // If recognition ended and we have buffered text that wasn't finalized yet,
+        // trigger the result callback with the accumulated speech!
+        if (this.bufferedTranscript && this.onResultCallback) {
+          const textToProcess = this.bufferedTranscript;
+          this.bufferedTranscript = "";
+          this.onResultCallback({
+            text: textToProcess,
+            isFinal: true
+          });
+        }
       };
     }
   }
@@ -70,7 +89,7 @@ class VoiceController {
         window.navigator.vibrate(pattern);
       }
     } catch {
-      // Ignore vibration error on unsupported platforms
+      // Safe catch
     }
   }
 
@@ -79,6 +98,7 @@ class VoiceController {
     this.onResultCallback = onResult;
     this.onErrorCallback = onError;
     this.onStateChangeCallback = onStateChange;
+    this.bufferedTranscript = "";
 
     if (!this.recognition) {
       if (onError) onError("SPEECH_NOT_SUPPORTED");
@@ -86,11 +106,25 @@ class VoiceController {
     }
 
     try {
-      this.recognition.lang = langCode;
+      // If language is kn-IN, set recognition language; default to en-IN or hi-IN
+      this.recognition.lang = langCode || "en-IN";
       this.recognition.start();
       return true;
     } catch (e) {
-      console.warn("Speech recognition start warning:", e);
+      console.warn("Speech recognition restart handling:", e);
+      // If already started, stop and restart
+      try {
+        this.recognition.stop();
+        setTimeout(() => {
+          try {
+            this.recognition.start();
+          } catch (err) {
+            console.warn("Failed restart:", err);
+          }
+        }, 150);
+      } catch (err2) {
+        // Safe catch
+      }
       return false;
     }
   }
@@ -118,13 +152,12 @@ class VoiceController {
     try {
       this.synthesis.cancel(); // Stop any pending utterances
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = langCode;
+      utterance.lang = langCode || "en-IN";
       utterance.rate = 0.95; // Slightly slower, clear cadence for accessibility
       utterance.pitch = 1.0;
 
-      // Select natural sounding Indian or regional voice if present in browser
       const voices = this.synthesis.getVoices();
-      const matchedVoice = voices.find(v => v.lang.startsWith(langCode.substring(0, 2)) || v.lang.includes("IN"));
+      const matchedVoice = voices.find(v => v.lang.startsWith((langCode || "en").substring(0, 2)) || v.lang.includes("IN"));
       if (matchedVoice) {
         utterance.voice = matchedVoice;
       }
@@ -134,7 +167,7 @@ class VoiceController {
       };
 
       utterance.onerror = (e) => {
-        console.warn("TTS Error:", e);
+        console.warn("TTS Notice:", e);
         if (onEndCallback) onEndCallback();
       };
 
