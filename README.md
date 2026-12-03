@@ -8,7 +8,8 @@
 <p align="center">
   <a href="https://reactjs.org/"><img src="https://img.shields.io/badge/React-19.3-61DAFB?logo=react&logoColor=white" alt="React" /></a>
   <a href="https://vitejs.dev/"><img src="https://img.shields.io/badge/Vite-8.4-646CFF?logo=vite&logoColor=white" alt="Vite" /></a>
-  <a href="#"><img src="https://img.shields.io/badge/Tests-35%2F35_Passing-16A34A?logo=checkmarx&logoColor=white" alt="Tests" /></a>
+  <a href="#"><img src="https://img.shields.io/badge/Tests-43%2F43_Passing-16A34A?logo=checkmarx&logoColor=white" alt="Tests" /></a>
+  <a href="#"><img src="https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white" alt="Docker" /></a>
   <a href="#"><img src="https://img.shields.io/badge/A11y-Voice--First_High--Contrast-green?logo=accessibility&logoColor=white" alt="Accessibility" /></a>
   <a href="#"><img src="https://img.shields.io/badge/Languages-6_Indian_Languages-FF6F00" alt="Languages" /></a>
   <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
@@ -173,10 +174,21 @@ Tickets are **cached in `localStorage` immediately** upon payment confirmation. 
 ## 🚀 Getting Started
 
 ### Prerequisites
-- **Node.js** v18+ ([download](https://nodejs.org/))
+- **Node.js** v20.19+ or v22+ ([download](https://nodejs.org/))
 - **npm** v9+
+- *(Optional)* **Docker** & **Docker Compose**
 
-### Installation
+### Run with Docker (One Command)
+
+```bash
+git clone https://github.com/Vamshi434Krishna/namma-voice-ticket.git
+cd namma-voice-ticket
+docker compose up --build
+```
+
+The container builds the Vite production bundle on `node:22-slim`, passes its built-in HTTP healthcheck, and serves on **http://localhost:5173** (`0.0.0.0:5173`).
+
+### Installation (Local)
 
 ```bash
 # Clone the repository
@@ -184,7 +196,7 @@ git clone https://github.com/Vamshi434Krishna/namma-voice-ticket.git
 cd namma-voice-ticket
 
 # Install dependencies
-npm install
+npm ci
 ```
 
 ### Run Development Server
@@ -193,7 +205,7 @@ npm install
 npm run dev
 ```
 
-Open **http://localhost:5173** on your phone or in a mobile-emulated browser. Microphone access is required.
+Open **http://localhost:5173** on your phone or in a mobile-emulated browser. Microphone access is required for live voice input.
 
 ### Run Tests
 
@@ -201,14 +213,14 @@ Open **http://localhost:5173** on your phone or in a mobile-emulated browser. Mi
 npm test
 ```
 
-Runs **35 automated tests** covering:
+Runs **43 automated assertions** covering:
 - ✅ 15 Bangalore hub data integrity
-- ✅ Kannada Unicode script recognition
+- ✅ Kannada Unicode script & multi-stop postposition recognition
 - ✅ Kanglish and Hinglish query parsing
 - ✅ Multi-passenger ticket extraction (`eradu`, `two`, numeric)
-- ✅ GPS fallback for missing origin
+- ✅ GPS fallback for missing origin + same-stop guard
 - ✅ Ambiguous destination disambiguation
-- ✅ Metro vs Bus route selection logic
+- ✅ Metro vs BMTC Ordinary vs BMTC AC Vajra route selection logic
 - ✅ Fare range validation (₹10–₹60)
 - ✅ Voice command detection (Yes/ಹೌದು, Change/ಬದಲಿಸಿ, Options 1/2)
 
@@ -218,7 +230,7 @@ Runs **35 automated tests** covering:
 npm run build
 ```
 
-Output: `dist/` directory (~300 KB gzipped ~97 KB)
+Output: `dist/` directory
 
 ### Lint
 
@@ -240,8 +252,18 @@ npm run lint
 | **Text-to-Speech** | Web Speech API (SpeechSynthesis) |
 | **State Management** | React useState + useRef (linear state machine) |
 | **Offline Storage** | localStorage (QR ticket caching) |
-| **Testing** | Custom Node.js test suite (35 assertions) |
+| **Containerization** | Docker (`node:22-slim`) + Docker Compose |
+| **Testing** | Custom Node.js test suite (43 assertions) |
 | **Linting** | oxlint |
+
+---
+
+## 👥 Contributors
+
+| Contributor | GitHub | Role |
+|---|---|---|
+| **Vamshi Krishna** | [@Vamshi434Krishna](https://github.com/Vamshi434Krishna) | Creator & Maintainer |
+| **Y Vishnu Reddy** | [@YVR-1020](https://github.com/YVR-1020) | Collaborator & Contributor |
 
 ---
 

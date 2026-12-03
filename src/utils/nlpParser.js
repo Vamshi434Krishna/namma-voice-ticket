@@ -3,12 +3,16 @@
 
 import { BANGALORE_HUBS } from "../data/transitData.js";
 
-// Normalize text for resilient matching
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Normalize text for resilient matching (keeps Unicode letters/marks intact)
 export function normalizeText(str) {
   if (!str) return "";
   return str
     .toLowerCase()
-    .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?'"]/g, " ")
+    .replace(/[.,/#!$%^&*;:{}=\-_`~()?'"]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -40,7 +44,7 @@ function containsAlias(text, alias) {
   const a = alias.toLowerCase();
   if (a.length <= 4) {
     // Exact word boundary check for short aliases so 'ctr' won't match inside 'electronic'
-    const reg = new RegExp(`(^|\\s)${a}(\\s|$)`, "i");
+    const reg = new RegExp(`(^|\\s)${escapeRegExp(a)}(\\s|$)`, "i");
     return reg.test(t);
   }
   return t.includes(a);
@@ -91,7 +95,7 @@ export function matchHub(queryText) {
     }
   }
 
-  // 2. Word Token fuzzy match
+  // 2. Word Token fuzzy match (South Indian phonology tolerance)
   const tokens = clean.split(/\s+/).filter(t => t.length >= 3);
   for (const token of tokens) {
     for (const hub of BANGALORE_HUBS) {
@@ -115,13 +119,13 @@ export function matchHub(queryText) {
 // Extract ticket passenger count
 export function extractTicketCount(text) {
   const lower = text.toLowerCase();
-  
-  if (/(^|\s)(one|ondu|ondhe|ond|ek|1|single)($|\s)/i.test(lower)) return 1;
-  if (/(^|\s)(two|eradu|yeradu|do|2|double|erdu)($|\s)/i.test(lower)) return 2;
-  if (/(^|\s)(three|mooru|muru|teen|3)($|\s)/i.test(lower)) return 3;
-  if (/(^|\s)(four|naalku|nalku|char|4)($|\s)/i.test(lower)) return 4;
-  if (/(^|\s)(five|aidu|aydu|paanch|5)($|\s)/i.test(lower)) return 5;
-  if (/(^|\s)(six|aaru|aru|chhe|6)($|\s)/i.test(lower)) return 6;
+
+  if (/(^|\s)(one|ondu|ondhe|ond|ek|1|single|ಒಂದು|೧)($|\s)/i.test(lower)) return 1;
+  if (/(^|\s)(two|eradu|yeradu|do|2|double|erdu|ಎರಡು|೨)($|\s)/i.test(lower)) return 2;
+  if (/(^|\s)(three|mooru|muru|teen|3|ಮೂರು|೩)($|\s)/i.test(lower)) return 3;
+  if (/(^|\s)(four|naalku|nalku|char|4|ನಾಲ್ಕು|೪)($|\s)/i.test(lower)) return 4;
+  if (/(^|\s)(five|aidu|aydu|paanch|5|ಐದು|೫)($|\s)/i.test(lower)) return 5;
+  if (/(^|\s)(six|aaru|aru|chhe|6|ಆರು|೬)($|\s)/i.test(lower)) return 6;
 
   return 1;
 }
@@ -129,8 +133,8 @@ export function extractTicketCount(text) {
 // Detect spoken language from markers
 export function detectLanguage(text) {
   const lower = text.toLowerCase();
-  
-  if (/(inda|ge|kodi|hogabeku|hogbeku|beku|namaskara|eradu|ondu|elli|illi|mathanadi|ಹೋಗ|ಬೇಕು|ಕೊಡಿ|ನಮಸ್ಕಾರ)/i.test(lower) || /[\u0C80-\u0CFF]/.test(text)) {
+
+  if (/(inda|ge|kodi|hogabeku|hogbeku|beku|namaskara|eradu|ondu|elli|illi|mathanadi|ಹೋಗ|ಬೇಕು|ಕೊಡಿ|ನಮಸ್ಕಾರ|ಇಂದ|ಗೆ)/i.test(lower) || /[\u0C80-\u0CFF]/.test(text)) {
     return { code: "kn-IN", name: "Kannada / Kanglish", label: "ಕನ್ನಡ" };
   }
   if (/(jana hai|se|ko|dijiye|chahiye|ek ticket|do ticket|kaha|metro station|जाना है|टिकट)/i.test(lower) || /[\u0900-\u097F]/.test(text)) {
@@ -142,7 +146,7 @@ export function detectLanguage(text) {
   if (/(nunchi|vellali|ivvandi|oka ticket)/i.test(lower) || /[\u0C00-\u0C7F]/.test(text)) {
     return { code: "te-IN", name: "Telugu", label: "తెలుగు" };
   }
-  
+
   return { code: "en-IN", name: "Indian English", label: "English" };
 }
 
@@ -203,9 +207,9 @@ export function parseSpokenQuery(speechText, defaultGpsHubId = "indiranagar") {
   const ticketCount = extractTicketCount(lower);
 
   let preferredMode = null;
-  if (/(^|\s)(metro|train|rail|namma metro|purple line|green line)($|\s)/i.test(lower)) {
+  if (/(^|\s)(metro|train|rail|namma metro|purple line|green line|ಮೆಟ್ರೋ)($|\s)/i.test(lower)) {
     preferredMode = "METRO";
-  } else if (/(^|\s)(bus|bmtc|red bus|vajra|volvo)($|\s)/i.test(lower)) {
+  } else if (/(^|\s)(bus|bmtc|red bus|vajra|volvo|ಬಸ್)($|\s)/i.test(lower)) {
     preferredMode = "BUS";
   }
 
@@ -213,8 +217,10 @@ export function parseSpokenQuery(speechText, defaultGpsHubId = "indiranagar") {
   let destHub = null;
   let ambiguityDetected = null;
 
-  // Multi-pattern origin & destination extractors
+  // Multi-pattern origin & destination extractors (including Kannada Unicode postpositions)
   const patterns = [
+    // Kannada Unicode: "... ಇಂದ ... ಗೆ / ಟಿಕೆಟ್"
+    { regex: /(.+?)\s+ಇಂದ\s+(.+?)(?:\s+ಗೆ|\s+ಟಿಕೆಟ್|\s+ಹೋಗಬೇಕು|$)/u, originIdx: 1, destIdx: 2 },
     // Kanglish: "... inda ... ge"
     { regex: /(.+?)\s+inda\s+(.+?)(?:\s+ge|\s+ticket|$)/i, originIdx: 1, destIdx: 2 },
     // Hinglish: "... se ... tak / jana hai"
@@ -240,10 +246,11 @@ export function parseSpokenQuery(speechText, defaultGpsHubId = "indiranagar") {
     }
   }
 
-  // Scan isolated indicators: "to [Dest]" or "[Dest] ge" or "reach [Dest]"
+  // Scan isolated indicators (Unicode-aware)
   if (!destHub) {
-    const destMatch = lower.match(/(?:to|ge|jana hai|varaku|poganum|reach|for|towards)\s+([a-z0-9\s]+)/i) ||
-                      lower.match(/([a-z0-9\s]+)\s+(?:ge|jana hai|poganum)/i);
+    const destMatch =
+      lower.match(/(?:to|ge|jana hai|varaku|poganum|reach|for|towards)\s+([\p{L}0-9\s]+)/iu) ||
+      lower.match(/([\p{L}0-9\s]+)\s+(?:ge|ಗೆ|jana hai|poganum)/iu);
     if (destMatch) {
       const matched = matchHub(destMatch[1]);
       if (matched) destHub = matched.hub;
@@ -251,7 +258,7 @@ export function parseSpokenQuery(speechText, defaultGpsHubId = "indiranagar") {
   }
 
   if (!originHub) {
-    const origMatch = lower.match(/(?:from|inda|nunchi|se|at|starting)\s+([a-z0-9\s]+)/i);
+    const origMatch = lower.match(/(?:from|inda|ಇಂದ|nunchi|se|at|starting)\s+([\p{L}0-9\s]+)/iu);
     if (origMatch) {
       const matched = matchHub(origMatch[1]);
       if (matched && matched.hub.id !== destHub?.id) originHub = matched.hub;
@@ -263,26 +270,24 @@ export function parseSpokenQuery(speechText, defaultGpsHubId = "indiranagar") {
     const identified = [];
     for (const hub of BANGALORE_HUBS) {
       for (const alias of hub.aliases) {
-        if (containsAlias(lower, alias)) {
+        if (containsAlias(lower, alias) || containsAlias(clean, alias)) {
           const idx = lower.indexOf(alias.toLowerCase());
-          identified.push({ hub, idx, alias });
+          identified.push({ hub, idx: idx >= 0 ? idx : clean.indexOf(alias), alias });
           break;
         }
       }
     }
-    // Sort by occurrence order in speech
     identified.sort((a, b) => a.idx - b.idx);
 
     if (identified.length >= 2) {
       if (!originHub) originHub = identified[0].hub;
-      if (!destHub) destHub = identified[1].hub;
+      if (!destHub) destHub = identified.find(item => item.hub.id !== originHub.id)?.hub || identified[1].hub;
     } else if (identified.length === 1) {
-      // Single hub specified: treat as destination
       destHub = identified[0].hub;
     }
   }
 
-  // Fallback: If still not found, try fuzzy match on the entire query
+  // Fallback: fuzzy match entire query
   if (!destHub) {
     const fallbackMatch = matchHub(clean);
     if (fallbackMatch) {
@@ -298,17 +303,6 @@ export function parseSpokenQuery(speechText, defaultGpsHubId = "indiranagar") {
     usedGpsOrigin = true;
   }
 
-  // Ambiguity check (e.g. Electronic City Phase 1 vs Phase 2)
-  if (destHub?.hasAmbiguity) {
-    ambiguityDetected = {
-      hub: destHub,
-      title: "Select Destination Location",
-      kannadaTitle: "ನಿಮ್ಮ ನಿಖರವಾದ ನಿಲ್ದಾಣವನ್ನು ಆರಿಸಿ",
-      options: destHub.ambiguityOptions,
-      audioPrompt: `Did you mean ${destHub.ambiguityOptions[0].name}, or ${destHub.ambiguityOptions[1].name}? Tap one or say 1 or 2.`
-    };
-  }
-
   if (!destHub) {
     return {
       success: false,
@@ -316,6 +310,29 @@ export function parseSpokenQuery(speechText, defaultGpsHubId = "indiranagar") {
       detectedLang,
       speechText,
       message: `Could not identify station from: "${speechText}"`
+    };
+  }
+
+  // Guard against same origin and destination
+  if (originHub && destHub && originHub.id === destHub.id) {
+    return {
+      success: false,
+      errorType: "SAME_ORIGIN_DEST",
+      detectedLang,
+      speechText,
+      hub: destHub,
+      message: `Origin and destination are both ${destHub.name}. Please choose a different destination.`
+    };
+  }
+
+  // Ambiguity check (e.g. Electronic City Phase 1 vs Phase 2)
+  if (destHub.hasAmbiguity) {
+    ambiguityDetected = {
+      hub: destHub,
+      title: "Select Destination Location",
+      kannadaTitle: "ನಿಮ್ಮ ನಿಖರವಾದ ನಿಲ್ದಾಣವನ್ನು ಆರಿಸಿ",
+      options: destHub.ambiguityOptions,
+      audioPrompt: `Did you mean ${destHub.ambiguityOptions[0].name}, or ${destHub.ambiguityOptions[1].name}? Tap one or say 1 or 2.`
     };
   }
 

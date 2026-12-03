@@ -8,37 +8,60 @@ import StateActiveQRTicket from "./components/StateActiveQRTicket";
 
 import { APP_STATES, SUPPORTED_LANGUAGES } from "./types/states";
 import { BANGALORE_HUBS, calculateRoute } from "./data/transitData";
-import { parseSpokenQuery, detectVoiceCommand, matchHub } from "./utils/nlpParser";
+import { parseSpokenQuery, detectVoiceCommand } from "./utils/nlpParser";
 import { voiceController } from "./utils/speechEngine";
 
+function loadCachedTicket() {
+  try {
+    const cachedTicket = localStorage.getItem("namma_active_ticket");
+    if (!cachedTicket) return null;
+    const parsed = JSON.parse(cachedTicket);
+    const ageSec = (Date.now() - new Date(parsed.timestamp).getTime()) / 1000;
+    if (ageSec < 900 && parsed.ticketId && parsed.origin && parsed.dest) {
+      return parsed;
+    }
+    localStorage.removeItem("namma_active_ticket");
+  } catch (e) {
+    console.warn("Cached ticket parse warning", e);
+  }
+  return null;
+}
+
 export default function App() {
-  const [currentState, setCurrentState] = useState(APP_STATES.IDLE_LISTEN);
+  const [activeTicket, setActiveTicket] = useState(loadCachedTicket);
+  const [currentState, setCurrentState] = useState(() =>
+    loadCachedTicket() ? APP_STATES.ACTIVE_QR_TICKET : APP_STATES.IDLE_LISTEN
+  );
   const [selectedLang, setSelectedLang] = useState(SUPPORTED_LANGUAGES[0]); // Kannada default
   const [isListening, setIsListening] = useState(false);
   const [interimText, setInterimText] = useState("");
   const [lastAudioPrompt, setLastAudioPrompt] = useState("");
   const [isOffline, setIsOffline] = useState(false);
   const [unrecognizedSpeech, setUnrecognizedSpeech] = useState(null);
+  const [speechNotice, setSpeechNotice] = useState(null);
 
   // Transit Data States
-  const [gpsLocation, setGpsLocation] = useState(BANGALORE_HUBS[1]); // Indiranagar
+  const [gpsLocation, setGpsLocation] = useState(BANGALORE_HUBS[1]); // Indiranagar default
   const [detectedOrigin, setDetectedOrigin] = useState(null);
   const [detectedDest, setDetectedDest] = useState(null);
   const [ticketCount, setTicketCount] = useState(1);
   const [routeData, setRouteData] = useState(null);
   const [disambiguationData, setDisambiguationData] = useState(null);
   const [isNoisyScenario, setIsNoisyScenario] = useState(false);
-  const [activeTicket, setActiveTicket] = useState(null);
 
-  // Keep ref to latest state for async speech callbacks
+  // Keep refs synced in effect for async speech callbacks
   const currentStateRef = useRef(currentState);
-  currentStateRef.current = currentState;
-
   const routeDataRef = useRef(routeData);
-  routeDataRef.current = routeData;
-
   const disambiguationDataRef = useRef(disambiguationData);
-  disambiguationDataRef.current = disambiguationData;
+  const ticketCountRef = useRef(ticketCount);
+  const hasGreetedRef = useRef(false);
+
+  useEffect(() => {
+    currentStateRef.current = currentState;
+    routeDataRef.current = routeData;
+    disambiguationDataRef.current = disambiguationData;
+    ticketCountRef.current = ticketCount;
+  }, [currentState, routeData, disambiguationData, ticketCount]);
 
   // Play audio prompt and update banner
   const triggerAudioPrompt = useCallback((text, langCode = null) => {
@@ -47,29 +70,27 @@ export default function App() {
     voiceController.speak(text, targetLang);
   }, [selectedLang]);
 
-  // Initial welcome greeting on launch & offline cache restore
+  // Initial welcome greeting on launch (only when starting fresh)
   useEffect(() => {
-    const cachedTicket = localStorage.getItem("namma_active_ticket");
-    if (cachedTicket) {
-      try {
-        const parsed = JSON.parse(cachedTicket);
-        const ageSec = (Date.now() - new Date(parsed.timestamp).getTime()) / 1000;
-        if (ageSec < 1800) {
-          setActiveTicket(parsed);
-          setCurrentState(APP_STATES.ACTIVE_QR_TICKET);
-          return;
-        }
-      } catch (e) {
-        console.warn("Cached ticket parse warning", e);
-      }
-    }
+    if (hasGreetedRef.current || activeTicket) return;
+    hasGreetedRef.current = true;
 
     const welcomeTimer = setTimeout(() => {
       triggerAudioPrompt(selectedLang.defaultGreeting, selectedLang.code);
-    }, 600);
+    }, 500);
 
     return () => clearTimeout(welcomeTimer);
-  }, []);
+  }, [activeTicket, selectedLang, triggerAudioPrompt]);
+
+  // Build route confirmation spoken prompt
+  const buildConfirmPrompt = (route, count) => {
+    const totalFare = route.fare * count;
+    const modeDesc =
+      route.mode === "METRO"
+        ? `Metro ${route.lineOrBusNumber.split("(")[0].trim()}`
+        : `${route.mode === "BUS_AC" ? "AC Vajra Bus" : "BMTC Bus"} ${route.lineOrBusNumber.split("(")[0].trim()}`;
+    return `From ${route.origin.name} to ${route.dest.name} by ${modeDesc}. Ticket price is ${totalFare} rupees. Say 'Yes' to pay, or 'Change' for ${route.alternateLabel}.`;
+  };
 
   // Step 3 Actions: Confirm or Change Mode
   const handleConfirmRoute = useCallback(() => {
@@ -77,11 +98,11 @@ export default function App() {
     setCurrentState(APP_STATES.PAYMENT_GATEWAY);
     const currentRoute = routeDataRef.current;
     if (currentRoute) {
-      const totalFare = currentRoute.fare * ticketCount;
+      const totalFare = currentRoute.fare * ticketCountRef.current;
       const payPrompt = `Opening UPI to pay ${totalFare} rupees. Please enter your PIN on the next screen.`;
       triggerAudioPrompt(payPrompt, "en-IN");
     }
-  }, [ticketCount, triggerAudioPrompt]);
+  }, [triggerAudioPrompt]);
 
   const handleChangeMode = useCallback(() => {
     voiceController.vibrate([50]);
@@ -89,10 +110,10 @@ export default function App() {
     if (!currentRoute) return;
     const newRoute = calculateRoute(currentRoute.origin.id, currentRoute.dest.id, currentRoute.alternateMode);
     setRouteData(newRoute);
-    const totalFare = newRoute.fare * ticketCount;
-    const switchPrompt = `Switched to ${newRoute.mode === "METRO" ? "Namma Metro" : "BMTC Bus"}. Fare is ${totalFare} rupees. Say Yes to pay.`;
+    const totalFare = newRoute.fare * ticketCountRef.current;
+    const switchPrompt = `Switched to ${newRoute.modeTitle}. Fare is ${totalFare} rupees. Say Yes to pay.`;
     triggerAudioPrompt(switchPrompt, "en-IN");
-  }, [ticketCount, triggerAudioPrompt]);
+  }, [triggerAudioPrompt]);
 
   // Handle Ambiguity Selection
   const handleSelectAmbiguityOption = useCallback((option) => {
@@ -108,21 +129,21 @@ export default function App() {
     setRouteData(route);
     setCurrentState(APP_STATES.CONFIRM_ROUTE);
 
-    const totalFare = route.fare * ticketCount;
-    const confirmPrompt = `To ${option.name}. Fare is ${totalFare} rupees. Say Yes to pay or Change for bus.`;
+    const totalFare = route.fare * ticketCountRef.current;
+    const confirmPrompt = `To ${option.name}. Fare is ${totalFare} rupees. Say Yes to pay or Change for ${route.alternateLabel}.`;
     triggerAudioPrompt(confirmPrompt, "en-IN");
-  }, [detectedOrigin, detectedDest, gpsLocation, ticketCount, triggerAudioPrompt]);
+  }, [detectedOrigin, detectedDest, gpsLocation, triggerAudioPrompt]);
 
   // Main Speech Result Processor (State-Aware)
   const processSpokenInput = useCallback((spokenText) => {
     setIsListening(false);
     setInterimText("");
+    setSpeechNotice(null);
     if (!spokenText || !spokenText.trim()) return;
 
     const trimmedSpeech = spokenText.trim();
     const currState = currentStateRef.current;
 
-    // Check conversational intent (Yes / Change / Options)
     const command = detectVoiceCommand(trimmedSpeech);
 
     // 1. If currently in CONFIRM_ROUTE state
@@ -150,7 +171,7 @@ export default function App() {
       }
     }
 
-    // 3. Test Edge Case: Noise Simulation (only when explicitly triggered)
+    // 3. Explicit High-Noise Simulation Trigger
     if (trimmedSpeech === "SIMULATE_NOISE_EDGE_CASE") {
       voiceController.vibrate([150, 80, 150]);
       setIsNoisyScenario(true);
@@ -166,21 +187,25 @@ export default function App() {
     const parsed = parseSpokenQuery(trimmedSpeech, gpsLocation.id);
 
     if (!parsed.success) {
-      // Do NOT dump into high noise fail screen!
-      // Instead, notify politely and provide clear visual fallback
       voiceController.vibrate([60]);
-      setUnrecognizedSpeech(trimmedSpeech);
-      triggerAudioPrompt(
-        "Please select your destination from the list or tap the microphone to speak again.",
-        selectedLang.code
-      );
+      if (parsed.errorType === "SAME_ORIGIN_DEST") {
+        setUnrecognizedSpeech(`Already at ${parsed.hub.name} — pick a different destination`);
+        triggerAudioPrompt(
+          `You are already at ${parsed.hub.name}. Please choose a different destination.`,
+          "en-IN"
+        );
+      } else {
+        setUnrecognizedSpeech(trimmedSpeech);
+        triggerAudioPrompt(
+          "Please select your destination from the list or tap the microphone to speak again.",
+          selectedLang.code
+        );
+      }
       return;
     }
 
-    // Clear any previous error
     setUnrecognizedSpeech(null);
 
-    // Adapt language if detected from code-mixing
     if (parsed.detectedLang) {
       const matchLang = SUPPORTED_LANGUAGES.find(l => l.code === parsed.detectedLang.code);
       if (matchLang && matchLang.code !== selectedLang.code) {
@@ -193,7 +218,6 @@ export default function App() {
     setDetectedDest(destHub);
     setTicketCount(count || 1);
 
-    // Ambiguity Check (e.g., E-City Phase 1 vs 2)
     if (ambiguityDetected) {
       setDisambiguationData(ambiguityDetected);
       setIsNoisyScenario(false);
@@ -202,22 +226,19 @@ export default function App() {
       return;
     }
 
-    // Move to Step 3: CONFIRM_ROUTE
     const route = calculateRoute(originHub.id, destHub.id, preferredMode);
     setRouteData(route);
     setCurrentState(APP_STATES.CONFIRM_ROUTE);
 
-    const totalFare = route.fare * (count || 1);
-    const modeDesc = route.mode === "METRO" ? `Metro ${route.lineOrBusNumber.split("(")[0]}` : `Bus ${route.lineOrBusNumber.split("(")[0]}`;
-    
-    const confirmPrompt = `From ${originHub.name} to ${destHub.name} by ${modeDesc}. Ticket price is ${totalFare} rupees. Say 'Yes' to pay, or 'Change' for bus.`;
+    const confirmPrompt = buildConfirmPrompt(route, count || 1);
     triggerAudioPrompt(confirmPrompt, "en-IN");
-  }, [gpsLocation.id, selectedLang, triggerAudioPrompt, handleConfirmRoute, handleChangeMode, handleSelectAmbiguityOption]);
+  }, [gpsLocation.id, selectedLang.code, triggerAudioPrompt, handleConfirmRoute, handleChangeMode, handleSelectAmbiguityOption]);
 
   // Voice Recognition Controls
   const handleStartListening = () => {
     setIsListening(true);
     setInterimText("");
+    setSpeechNotice(null);
     voiceController.cancelSpeech();
 
     const started = voiceController.startListening(
@@ -229,8 +250,16 @@ export default function App() {
         }
       },
       (error) => {
-        console.warn("Speech recognition notice:", error);
         setIsListening(false);
+        if (error === "not-allowed" || error === "service-not-allowed") {
+          setSpeechNotice("Microphone permission blocked — use Quick Destinations or Sample Phrases below.");
+        } else if (error === "SPEECH_NOT_SUPPORTED") {
+          setSpeechNotice("Voice mic unsupported in this browser — tap a Quick Destination or Type below.");
+        } else if (error === "no-speech") {
+          setSpeechNotice("Didn't hear anything — tap the green button and speak clearly.");
+        } else {
+          setSpeechNotice("Voice unavailable right now — tap a Quick Destination below.");
+        }
       },
       (listeningState) => {
         setIsListening(listeningState);
@@ -238,7 +267,7 @@ export default function App() {
     );
 
     if (!started) {
-      console.log("Speech recognition not available; use touch or quick sample buttons");
+      setIsListening(false);
     }
   };
 
@@ -254,7 +283,13 @@ export default function App() {
   const handleSelectDestinationHub = (destHub) => {
     voiceController.vibrate([60]);
     setUnrecognizedSpeech(null);
+    setSpeechNotice(null);
     const originHub = gpsLocation;
+    if (originHub.id === destHub.id) {
+      setUnrecognizedSpeech(`Already at ${destHub.name} — pick another stop`);
+      return;
+    }
+
     setDetectedOrigin(originHub);
     setDetectedDest(destHub);
     setTicketCount(1);
@@ -278,8 +313,7 @@ export default function App() {
     setRouteData(route);
     setCurrentState(APP_STATES.CONFIRM_ROUTE);
 
-    const modeDesc = route.mode === "METRO" ? "Metro" : "BMTC Bus";
-    const confirmPrompt = `From ${originHub.name} to ${destHub.name} by ${modeDesc}. Ticket price is ${route.fare} rupees. Say 'Yes' to pay, or 'Change' for bus.`;
+    const confirmPrompt = buildConfirmPrompt(route, 1);
     triggerAudioPrompt(confirmPrompt, "en-IN");
   };
 
@@ -297,6 +331,8 @@ export default function App() {
   const handleResetApp = () => {
     voiceController.cancelSpeech();
     voiceController.vibrate([60]);
+    localStorage.removeItem("namma_active_ticket");
+    setActiveTicket(null);
     setCurrentState(APP_STATES.IDLE_LISTEN);
     setDetectedOrigin(null);
     setDetectedDest(null);
@@ -305,6 +341,7 @@ export default function App() {
     setIsNoisyScenario(false);
     setInterimText("");
     setUnrecognizedSpeech(null);
+    setSpeechNotice(null);
     triggerAudioPrompt(selectedLang.defaultGreeting, selectedLang.code);
   };
 
@@ -312,7 +349,7 @@ export default function App() {
   const handlePaymentSuccess = (paymentDetails) => {
     voiceController.vibrate([100, 50, 100]);
     const totalFare = routeData.fare * ticketCount;
-    
+
     const newTicket = {
       ticketId: "NTV-" + Math.floor(100000 + Math.random() * 900000),
       origin: routeData.origin,
@@ -341,7 +378,7 @@ export default function App() {
   return (
     <div className={`app-shell ${isOffline ? "app-offline" : ""}`}>
       <main className="mobile-viewport">
-        {/* Persistent Top Header */}
+        {/* Persistent Top Header + Stepper */}
         <HeaderBar
           currentState={currentState}
           selectedLang={selectedLang}
@@ -363,13 +400,16 @@ export default function App() {
               isListening={isListening}
               interimText={interimText}
               unrecognizedSpeech={unrecognizedSpeech}
+              speechNotice={speechNotice}
               onStartListening={handleStartListening}
               onStopListening={handleStopListening}
               onSimulateSpeech={processSpokenInput}
               onSelectDestinationHub={handleSelectDestinationHub}
-              detectedOrigin={detectedOrigin}
-              detectedDest={detectedDest}
-              gpsLocationName={gpsLocation.name}
+              onChangeOriginHub={(hub) => {
+                setGpsLocation(hub);
+                setUnrecognizedSpeech(null);
+              }}
+              gpsLocation={gpsLocation}
               selectedLang={selectedLang}
             />
           )}
@@ -378,6 +418,7 @@ export default function App() {
             <StateConfirmRoute
               routeData={routeData}
               ticketCount={ticketCount}
+              onChangeTicketCount={setTicketCount}
               onConfirm={handleConfirmRoute}
               onChangeMode={handleChangeMode}
               onCancel={handleResetApp}

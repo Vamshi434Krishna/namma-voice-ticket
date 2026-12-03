@@ -1,38 +1,51 @@
 import React, { useState } from "react";
-import { Mic, MapPin, Navigation, Sparkles, AlertCircle, ArrowRight } from "lucide-react";
+import { Mic, MapPin, Navigation, Sparkles, AlertCircle, ArrowRight, ChevronDown, Check } from "lucide-react";
 import SoundWaveAnimation from "./SoundWaveAnimation";
 import { BANGALORE_HUBS } from "../data/transitData";
+
+const LOCALIZED_MIC_PROMPTS = {
+  "kn-IN": { main: "ಒತ್ತಿ ಮಾತನಾಡಿ", sub: "ಎಲ್ಲಿಗೆ ಹೋಗಬೇಕು ಎಂದು ಹೇಳಿ" },
+  "en-IN": { main: "Tap & Speak", sub: "Say where you want to go" },
+  "hi-IN": { main: "दबाएं और बोलें", sub: "बताएं कहाँ जाना है" },
+  "ta-IN": { main: "அழுத்திப் பேசுங்கள்", sub: "எங்கே போக வேண்டும் என்று சொல்லுங்கள்" },
+  "te-IN": { main: "నొక్కి మాట్లాడండి", sub: "మీరు ఎక్కడికి వెళ్లాలో చెప్పండి" }
+};
 
 export default function StateIdleListen({
   isListening,
   interimText,
   unrecognizedSpeech,
+  speechNotice,
   onStartListening,
   onStopListening,
   onSimulateSpeech,
   onSelectDestinationHub,
-  detectedOrigin,
-  detectedDest,
-  gpsLocationName,
+  onChangeOriginHub,
+  gpsLocation,
   selectedLang
 }) {
   const [showTester, setShowTester] = useState(false);
+  const [showOriginPicker, setShowOriginPicker] = useState(false);
   const [manualQuery, setManualQuery] = useState("");
 
-  // Popular quick hubs for 1-tap booking
+  const micCopy = LOCALIZED_MIC_PROMPTS[selectedLang?.code] || LOCALIZED_MIC_PROMPTS["kn-IN"];
+
+  // Popular quick hubs for 1-tap booking (excluding current origin)
   const popularHubs = [
     BANGALORE_HUBS.find(h => h.id === "majestic"),
     BANGALORE_HUBS.find(h => h.id === "whitefield"),
     BANGALORE_HUBS.find(h => h.id === "electronic_city"),
     BANGALORE_HUBS.find(h => h.id === "silk_board"),
     BANGALORE_HUBS.find(h => h.id === "koramangala"),
-    BANGALORE_HUBS.find(h => h.id === "jayanagar")
-  ].filter(Boolean);
+    BANGALORE_HUBS.find(h => h.id === "jayanagar"),
+    BANGALORE_HUBS.find(h => h.id === "indiranagar")
+  ]
+    .filter(h => h && h.id !== gpsLocation?.id)
+    .slice(0, 6);
 
-  // Preset voice test scenarios from the specification
   const testPhrases = [
     {
-      label: "Kanglish (Majestic to E-City)",
+      label: "Kanglish (Majestic → E-City)",
       text: "Majestic inda Electronic City ge one ticket kodi",
       desc: "Code-mixed Kannada + English"
     },
@@ -42,22 +55,27 @@ export default function StateIdleListen({
       desc: "Hindi + English destination"
     },
     {
-      label: "Kannada (Jayanagar to Marathahalli)",
+      label: "Kannada (Jayanagar → Marathahalli)",
       text: "Jayanagar 4th Block inda Marathahalli",
       desc: "Colloquial 4th block + ORR"
     },
     {
-      label: "English (Indiranagar to Majestic)",
+      label: "Kannada Script (ಮೆಜೆಸ್ಟಿಕ್ → ವೈಟ್‌ಫೀಲ್ಡ್)",
+      text: "ಮೆಜೆಸ್ಟಿಕ್ ಇಂದ ವೈಟ್‌ಫೀಲ್ಡ್ ಗೆ",
+      desc: "Pure Kannada Unicode script"
+    },
+    {
+      label: "English (Indiranagar → Majestic)",
       text: "I am at Indiranagar, want to go to Majestic",
       desc: "Standard Indian English"
     },
     {
-      label: "BMTC Bus (Silk Board to Hebbal)",
+      label: "BMTC Bus (Silk Board → Hebbal)",
       text: "Silk Board junction se Hebbal",
       desc: "Bus 500D Outer Ring Road link"
     },
     {
-      label: "2 Tickets (Kempegowda to Whitefield)",
+      label: "2 Tickets (Kempegowda → Whitefield)",
       text: "Kempegowda inda Whitefield ge eradu ticket",
       desc: "Multi-passenger Purple line"
     },
@@ -74,7 +92,7 @@ export default function StateIdleListen({
     {
       label: "High Noise Scenario 🔊",
       text: "SIMULATE_NOISE_EDGE_CASE",
-      desc: "Triggers aggressive VAD & ear-cupping alert"
+      desc: "Triggers VAD & ear-cupping alert"
     }
   ];
 
@@ -88,31 +106,67 @@ export default function StateIdleListen({
 
   return (
     <div className="state-screen idle-listen-screen">
-      {/* GPS Location Pill */}
-      <div className="gps-pill" title="Current inferred location">
-        <Navigation size={16} className="gps-icon" />
-        <span>ನಿಮ್ಮ ಸ್ಥಳ / Current: <strong>{gpsLocationName || "Indiranagar"}</strong></span>
-      </div>
-
-      {/* Main Mic Button */}
-      <div className="mic-hero-container">
+      {/* Interactive GPS Current Location Pill */}
+      <div className="origin-selector-wrapper">
         <button
-          className={`giant-mic-button ${isListening ? "listening-pulse" : "idle-pulse"}`}
-          onClick={isListening ? onStopListening : onStartListening}
-          aria-label={isListening ? "Listening... Tap to stop" : "Tap and Speak"}
+          type="button"
+          className="gps-pill gps-pill-btn"
+          onClick={() => setShowOriginPicker(!showOriginPicker)}
+          title="Tap to change your starting station"
         >
-          <div className="mic-circle-outer">
-            <div className="mic-circle-inner">
-              <Mic size={56} strokeWidth={2.5} color="#FFFFFF" />
+          <Navigation size={15} className="gps-icon" />
+          <span>
+            ಹೊರಡುವ ಸ್ಥಳ / From: <strong>{gpsLocation?.name || "Indiranagar"}</strong>
+          </span>
+          <ChevronDown size={15} className={`chevron-rot ${showOriginPicker ? "open" : ""}`} />
+        </button>
+
+        {showOriginPicker && (
+          <div className="origin-picker-dropdown" role="listbox" aria-label="Choose starting hub">
+            <div className="origin-picker-header">Select your starting stop / ಹೊರಡುವ ನಿಲ್ದಾಣ:</div>
+            <div className="origin-picker-grid">
+              {BANGALORE_HUBS.map(hub => {
+                const isSelected = hub.id === gpsLocation?.id;
+                return (
+                  <button
+                    type="button"
+                    key={hub.id}
+                    className={`origin-option-chip ${isSelected ? "selected" : ""}`}
+                    onClick={() => {
+                      onChangeOriginHub(hub);
+                      setShowOriginPicker(false);
+                    }}
+                  >
+                    <span>{hub.name}</span>
+                    {isSelected && <Check size={14} />}
+                  </button>
+                );
+              })}
             </div>
           </div>
-          <span className="mic-main-text">
-            {isListening ? "ಆಲಿಸುತ್ತಿದೆ... / Listening..." : "Tap & Speak / ಒತ್ತಿ ಮಾತನಾಡಿ"}
-          </span>
-          <span className="mic-sub-text">
-            {isListening ? "Say where you want to go" : "ಯಾವ ಊರಿಗೆ ಹೋಗಬೇಕು ಹೇಳಿ"}
-          </span>
-        </button>
+        )}
+      </div>
+
+      {/* Main Giant Pulsing Mic Stage */}
+      <div className="mic-hero-container">
+        <div className={`mic-ripple-ring ${isListening ? "active" : ""}`}>
+          <button
+            type="button"
+            className={`giant-mic-button ${isListening ? "listening-pulse" : "idle-pulse"}`}
+            onClick={isListening ? onStopListening : onStartListening}
+            aria-label={isListening ? "Listening... Tap to stop" : "Tap and Speak"}
+          >
+            <div className="mic-circle-inner">
+              <Mic size={52} strokeWidth={2.5} color="#FFFFFF" />
+            </div>
+            <span className="mic-main-text">
+              {isListening ? "ಆಲಿಸುತ್ತಿದೆ... / Listening..." : `${micCopy.main} / ಒತ್ತಿ ಮಾತನಾಡಿ`}
+            </span>
+            <span className="mic-sub-text">
+              {isListening ? "Tap again when finished" : micCopy.sub}
+            </span>
+          </button>
+        </div>
       </div>
 
       {/* Live Soundwave Feedback while listening */}
@@ -123,29 +177,34 @@ export default function StateIdleListen({
         />
       )}
 
-      {/* Unrecognized Speech Notice (Non-blocking: helps user instead of failing) */}
-      {unrecognizedSpeech && !isListening && (
-        <div className="unrecognized-notice-box">
-          <AlertCircle size={20} color="#D97706" />
+      {/* Speech / Unrecognized Notice */}
+      {(unrecognizedSpeech || speechNotice) && !isListening && (
+        <div className="unrecognized-notice-box" role="alert">
+          <AlertCircle size={20} color="#D97706" className="notice-icon" />
           <div className="notice-content">
-            <span>"{unrecognizedSpeech}"</span>
+            <span>{unrecognizedSpeech ? `"${unrecognizedSpeech}"` : speechNotice}</span>
             <p className="notice-sub">ಕೆಳಗಿನ ನಿಲ್ದಾಣವನ್ನು ಆರಿಸಿ / Tap destination below or speak again</p>
           </div>
         </div>
       )}
 
-      {/* 1-Tap Quick Hub Selectors */}
+      {/* 1-Tap Quick Hub Selectors (2-column accessible cards) */}
       <div className="quick-hubs-section">
-        <span className="quick-hubs-title">ಜನಪ್ರಿಯ ನಿಲ್ದಾಣಗಳು / Quick Destinations:</span>
+        <span className="quick-hubs-title">ಜನಪ್ರಿಯ ನಿಲ್ದಾಣಗಳು / Quick Destinations</span>
         <div className="quick-hubs-grid">
           {popularHubs.map(hub => (
             <button
+              type="button"
               key={hub.id}
               className="quick-hub-chip"
               onClick={() => onSelectDestinationHub(hub)}
             >
-              <MapPin size={14} color="#0070AD" />
-              <span>{hub.name}</span>
+              <span className="hub-line-dot" style={{ backgroundColor: hub.metroColor }} />
+              <div className="hub-chip-text">
+                <strong>{hub.name}</strong>
+                <span>{hub.kannadaName.split(" ")[0]}</span>
+              </div>
+              <MapPin size={14} className="hub-pin-icon" />
             </button>
           ))}
         </div>
@@ -156,32 +215,34 @@ export default function StateIdleListen({
         <input
           type="text"
           className="type-input"
-          placeholder="ಅಥವಾ ನಿಲ್ದಾಣದ ಹೆಸರನ್ನು ಬರೆಯಿರಿ (Type stop name)..."
+          placeholder="ಅಥವಾ ನಿಲ್ದಾಣ ಟೈಪ್ ಮಾಡಿ (e.g., Majestic to Whitefield)..."
           value={manualQuery}
           onChange={(e) => setManualQuery(e.target.value)}
         />
         <button type="submit" className="type-submit-btn" aria-label="Search Stop">
-          <ArrowRight size={18} />
+          <ArrowRight size={20} />
         </button>
       </form>
 
       {/* Preset Voice Test Scenarios Drawer */}
       <div className="tester-drawer-container">
         <button
+          type="button"
           className="tester-toggle-btn"
           onClick={() => setShowTester(!showTester)}
         >
-          <Sparkles size={16} />
+          <Sparkles size={15} />
           <span>{showTester ? "Hide Voice Sample Phrases ▲" : "Try Sample Bangalore Spoken Phrases ▼"}</span>
         </button>
 
         {showTester && (
           <div className="tester-phrases-grid">
             <p className="tester-note">
-              Click any sample phrase to test Kanglish, accents, GPS fallback, or noisy traffic:
+              Tap any phrase to test Kannada, Kanglish, Hinglish, GPS fallback, or high-noise handling:
             </p>
             {testPhrases.map((phrase, idx) => (
               <button
+                type="button"
                 key={idx}
                 className="phrase-btn"
                 onClick={() => {

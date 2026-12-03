@@ -69,7 +69,7 @@ class VoiceController {
         if (this.onStateChangeCallback) this.onStateChangeCallback(false);
 
         // If recognition ended and we have buffered text that wasn't finalized yet,
-        // trigger the result callback with the accumulated speech!
+        // trigger the result callback with the accumulated speech
         if (this.bufferedTranscript && this.onResultCallback) {
           const textToProcess = this.bufferedTranscript;
           this.bufferedTranscript = "";
@@ -89,7 +89,7 @@ class VoiceController {
         window.navigator.vibrate(pattern);
       }
     } catch {
-      // Safe catch
+      // Vibration API not permitted or unsupported
     }
   }
 
@@ -106,13 +106,11 @@ class VoiceController {
     }
 
     try {
-      // If language is kn-IN, set recognition language; default to en-IN or hi-IN
       this.recognition.lang = langCode || "en-IN";
       this.recognition.start();
       return true;
     } catch (e) {
       console.warn("Speech recognition restart handling:", e);
-      // If already started, stop and restart
       try {
         this.recognition.stop();
         setTimeout(() => {
@@ -120,10 +118,11 @@ class VoiceController {
             this.recognition.start();
           } catch (err) {
             console.warn("Failed restart:", err);
+            if (onError) onError("RESTART_FAILED");
           }
         }, 150);
-      } catch (err2) {
-        // Safe catch
+      } catch {
+        if (onError) onError("START_FAILED");
       }
       return false;
     }
@@ -134,8 +133,8 @@ class VoiceController {
     if (this.recognition && this.isListening) {
       try {
         this.recognition.stop();
-      } catch (e) {
-        // Safe catch
+      } catch {
+        // Ignore stop errors when already stopped
       }
     }
     this.isListening = false;
@@ -150,14 +149,16 @@ class VoiceController {
     }
 
     try {
-      this.synthesis.cancel(); // Stop any pending utterances
+      this.synthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = langCode || "en-IN";
-      utterance.rate = 0.95; // Slightly slower, clear cadence for accessibility
+      utterance.rate = 0.95;
       utterance.pitch = 1.0;
 
       const voices = this.synthesis.getVoices();
-      const matchedVoice = voices.find(v => v.lang.startsWith((langCode || "en").substring(0, 2)) || v.lang.includes("IN"));
+      const matchedVoice = voices.find(
+        v => v.lang.startsWith((langCode || "en").substring(0, 2)) || v.lang.includes("IN")
+      );
       if (matchedVoice) {
         utterance.voice = matchedVoice;
       }
@@ -190,8 +191,8 @@ class VoiceController {
     if (this.synthesis) {
       try {
         this.synthesis.cancel();
-      } catch (e) {
-        // Safe catch
+      } catch {
+        // Ignore cancel errors
       }
     }
   }

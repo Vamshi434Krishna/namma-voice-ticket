@@ -2,7 +2,7 @@
 // Validates Bangalore transit hubs, Kannada Unicode NLP, conversational commands, and fare engine
 
 import { BANGALORE_HUBS, calculateRoute } from "../src/data/transitData.js";
-import { parseSpokenQuery, detectVoiceCommand, matchHub } from "../src/utils/nlpParser.js";
+import { parseSpokenQuery, detectVoiceCommand } from "../src/utils/nlpParser.js";
 
 let passed = 0;
 let failed = 0;
@@ -22,7 +22,7 @@ console.log("=== RUNNING EXTENSIVE TESTS FOR NAMMA VOICE TICKET ===");
 // 1. Hubs check
 assert(BANGALORE_HUBS.length === 15, `15 Major Bangalore Hubs pre-loaded (got ${BANGALORE_HUBS.length})`);
 
-// 2. Kannada Unicode Script Parsing Test
+// 2. Kannada Unicode Script Parsing Test (single hub + multi-hub Kannada postpositions)
 const testKannadaScript = parseSpokenQuery("ಮೆಜೆಸ್ಟಿಕ್");
 assert(testKannadaScript.success, "Kannada Unicode script matched successfully");
 assert(testKannadaScript.destHub.id === "majestic", `Destination is Majestic (got ${testKannadaScript.destHub?.id})`);
@@ -30,6 +30,11 @@ assert(testKannadaScript.destHub.id === "majestic", `Destination is Majestic (go
 const testKannadaWhitefield = parseSpokenQuery("ವೈಟ್‌ಫೀಲ್ಡ್");
 assert(testKannadaWhitefield.success, "Kannada Whitefield parsed successfully");
 assert(testKannadaWhitefield.destHub.id === "whitefield", `Destination is Whitefield (got ${testKannadaWhitefield.destHub?.id})`);
+
+const testKannadaMulti = parseSpokenQuery("ಮೆಜೆಸ್ಟಿಕ್ ಇಂದ ವೈಟ್‌ಫೀಲ್ಡ್ ಗೆ");
+assert(testKannadaMulti.success, "Kannada multi-stop sentence parsed successfully");
+assert(testKannadaMulti.originHub.id === "majestic", `Kannada origin is Majestic (got ${testKannadaMulti.originHub?.id})`);
+assert(testKannadaMulti.destHub.id === "whitefield", `Kannada dest is Whitefield (got ${testKannadaMulti.destHub?.id})`);
 
 // 3. Kanglish Speech Parsing Test
 const testKanglish = parseSpokenQuery("Majestic inda Electronic City ge one ticket kodi");
@@ -81,21 +86,31 @@ assert(testMissingOrigin.usedGpsOrigin, "Used GPS fallback flag is set");
 assert(testMissingOrigin.originHub.id === "indiranagar", "Default GPS location assigned as origin");
 assert(testMissingOrigin.destHub.id === "whitefield", "Destination is Whitefield");
 
-// 9. Edge Case: Ambiguity Detection (Electronic City Phase 1 vs Phase 2)
+// 9. Guard against same origin and destination
+const testSameStop = parseSpokenQuery("Indiranagar", "indiranagar");
+assert(!testSameStop.success && testSameStop.errorType === "SAME_ORIGIN_DEST", "Rejects booking when GPS origin equals destination");
+
+// 10. Edge Case: Ambiguity Detection (Electronic City Phase 1 vs Phase 2)
 const testAmbiguity = parseSpokenQuery("Electronic City", "majestic");
 assert(testAmbiguity.success, "Ambiguity parsed");
 assert(testAmbiguity.ambiguityDetected !== null, "Ambiguity object populated");
 assert(testAmbiguity.ambiguityDetected.options.length === 2, "Offers exactly 2 disambiguation cards");
 
-// 10. Route & Fare Engine Calculation
+// 11. Route & Fare Engine Calculation + Alternate Mode Toggle
 const routeMetro = calculateRoute("indiranagar", "majestic");
 assert(routeMetro.mode === "METRO", "Indiranagar to Majestic selects Purple Line Metro");
 assert(routeMetro.fare >= 10 && routeMetro.fare <= 60, `Fare is realistic between ₹10 and ₹60 (got ₹${routeMetro.fare})`);
+assert(routeMetro.alternateMode === "BUS", "Metro route alternates to BMTC Bus");
 
 const routeBus = calculateRoute("silk_board", "hebbal");
 assert(routeBus.mode === "BUS", "Silk Board to Hebbal selects BMTC Bus (500D Outer Ring Road)");
 assert(routeBus.lineOrBusNumber.includes("500D"), `Assigned route 500D (got ${routeBus.lineOrBusNumber})`);
 assert(routeBus.fare >= 10 && routeBus.fare <= 60, `BMTC Fare is within ₹10-₹60 (got ₹${routeBus.fare})`);
+assert(routeBus.alternateMode === "BUS_AC", `Non-Metro route alternates to BMTC AC Vajra (got ${routeBus.alternateMode})`);
+
+const routeAcBus = calculateRoute("silk_board", "hebbal", routeBus.alternateMode);
+assert(routeAcBus.mode === "BUS_AC", "Switching non-Metro route activates BMTC Vajra AC Volvo");
+assert(routeAcBus.fare > routeBus.fare && routeAcBus.fare <= 60, `AC Vajra fare higher than ordinary & <= ₹60 (got ₹${routeAcBus.fare})`);
 
 console.log("\n=================================");
 console.log(`TOTAL TESTS: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);
@@ -104,5 +119,5 @@ console.log("=================================");
 if (failed > 0) {
   process.exit(1);
 } else {
-  console.log("🚀 ALL 36 NLP, KANNADA SCRIPT, AND STATE-AWARE VOICE TESTS PASSED!");
+  console.log(`🚀 ALL ${passed} NLP, KANNADA SCRIPT, AND ROUTE TESTS PASSED!`);
 }

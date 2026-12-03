@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertCircle, Ear, Volume2, MapPin, Mic } from "lucide-react";
+import { AlertCircle, Ear, Volume2, MapPin, Mic, X } from "lucide-react";
 
 export default function StateDisambiguate({
   disambiguationData,
@@ -13,7 +13,7 @@ export default function StateDisambiguate({
       <div className="state-screen disambiguate-screen noisy-fallback">
         <div className="noisy-alert-card">
           <div className="noisy-icon-wrapper">
-            <Ear size={64} color="#D97706" className="ear-icon-anim" />
+            <Ear size={52} color="#D97706" className="ear-icon-anim" />
           </div>
           <h2 className="noisy-title">ತುಂಬಾ ಶಬ್ದವಿದೆ / High Noise Detected</h2>
           <p className="noisy-message">
@@ -24,9 +24,9 @@ export default function StateDisambiguate({
           </p>
         </div>
 
-        <button className="massive-btn btn-retry-speak" onClick={onRetrySpeech}>
+        <button type="button" className="massive-btn btn-retry-speak" onClick={onRetrySpeech}>
           <div className="btn-icon-circle green-circle">
-            <Mic size={40} color="#FFFFFF" />
+            <Mic size={28} color="#FFFFFF" />
           </div>
           <div className="btn-text-content">
             <strong className="btn-primary-title">Try Again / ಮತ್ತೊಮ್ಮೆ ಹೇಳಿ</strong>
@@ -34,8 +34,9 @@ export default function StateDisambiguate({
           </div>
         </button>
 
-        <button className="cancel-text-btn" onClick={onCancel}>
-          Cancel
+        <button type="button" className="cancel-text-btn" onClick={onCancel}>
+          <X size={16} />
+          <span>Back to Quick Stops / ರದ್ದುಮಾಡಿ</span>
         </button>
       </div>
     );
@@ -45,21 +46,22 @@ export default function StateDisambiguate({
 
   return (
     <div className="state-screen disambiguate-screen">
-      <div className="screen-heading">
-        <AlertCircle size={32} color="#D97706" />
+      <div className="screen-heading disambiguate-heading">
+        <AlertCircle size={30} color="#D97706" />
         <h2>{kannadaTitle || "ನಿಲ್ದಾಣವನ್ನು ಆರಿಸಿ"}</h2>
         <p className="sub-heading">{title || "Select Destination Hub"}</p>
       </div>
 
       <div className="audio-prompt-pill">
-        <Volume2 size={20} />
-        <span>"{audioPrompt || 'Did you mean Phase 1 or Phase 2?'}"</span>
+        <Volume2 size={18} className="speaking-icon" />
+        <span>"{audioPrompt || "Did you mean Phase 1 or Phase 2?"}"</span>
       </div>
 
       {/* Maximum 2 large visual cards as required by specification */}
       <div className="disambiguate-cards-grid">
         {options && options.map((opt, index) => (
           <button
+            type="button"
             key={opt.id}
             className="disambiguate-card"
             onClick={() => onSelectOption(opt)}
@@ -68,7 +70,7 @@ export default function StateDisambiguate({
             <div className="card-badge-number">{index + 1}</div>
             <div className="card-content">
               <div className="card-header-row">
-                <MapPin size={28} color="#0070AD" />
+                <MapPin size={20} color="#0288D1" />
                 <strong className="card-title">{opt.name}</strong>
               </div>
               <p className="card-landmark">{opt.landmark}</p>
@@ -78,8 +80,9 @@ export default function StateDisambiguate({
         ))}
       </div>
 
-      <button className="cancel-text-btn" onClick={onCancel}>
-        Go Back / ರದ್ದುಮಾಡಿ
+      <button type="button" className="cancel-text-btn" onClick={onCancel}>
+        <X size={16} />
+        <span>Go Back / ರದ್ದುಮಾಡಿ</span>
       </button>
     </div>
   );

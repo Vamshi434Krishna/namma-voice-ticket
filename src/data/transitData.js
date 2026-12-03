@@ -279,6 +279,30 @@ export const BANGALORE_HUBS = [
   }
 ];
 
+function pickBusRoute(origin, dest, isVajraAc = false) {
+  let baseRoute;
+  if (origin.id === "majestic" && dest.id === "whitefield") {
+    baseRoute = "335E (Majestic - ITPL)";
+  } else if (origin.id === "majestic" && dest.id === "electronic_city") {
+    baseRoute = "356C (Majestic - E-City)";
+  } else if (origin.id === "majestic" && dest.id === "jayanagar") {
+    baseRoute = "215H (Majestic - Jayanagar 4th Block)";
+  } else if (origin.id === "silk_board" || dest.id === "silk_board") {
+    baseRoute = "500D (Silk Board - Hebbal ORR)";
+  } else if (origin.id === "marathahalli" || dest.id === "marathahalli") {
+    baseRoute = "500CA (Tin Factory - Silk Board)";
+  } else if (origin.id === "indiranagar" && dest.id === "majestic") {
+    baseRoute = "138 / 314A (Indiranagar - Majestic)";
+  } else {
+    baseRoute = `${origin.popularBuses[0] || "500D"} (Direct Link)`;
+  }
+
+  if (isVajraAc && !baseRoute.startsWith("V-")) {
+    return `V-${baseRoute} · AC Volvo`;
+  }
+  return baseRoute;
+}
+
 // Calculate fare and optimal route between any two hubs
 export function calculateRoute(originId, destId, preferredMode = null) {
   const origin = BANGALORE_HUBS.find(h => h.id === originId) || BANGALORE_HUBS[0];
@@ -289,36 +313,41 @@ export function calculateRoute(originId, destId, preferredMode = null) {
   const dLng = (dest.lng - origin.lng) * 111 * Math.cos((origin.lat * Math.PI) / 180);
   const distKm = Math.max(2, Math.round(Math.sqrt(dLat * dLat + dLng * dLng)));
 
-  // Check if both are on the same metro line
+  // Check if both are on operational Purple/Green metro network
   const purpleLineHubs = ["kengeri", "majestic", "mg_road", "indiranagar", "whitefield"];
   const greenLineHubs = ["banashankari", "jayanagar", "majestic", "malleshwaram", "yeshwantpur"];
 
   const bothPurple = purpleLineHubs.includes(origin.id) && purpleLineHubs.includes(dest.id);
   const bothGreen = greenLineHubs.includes(origin.id) && greenLineHubs.includes(dest.id);
-  const metroInterchange = (purpleLineHubs.includes(origin.id) && greenLineHubs.includes(dest.id)) ||
-                           (greenLineHubs.includes(origin.id) && purpleLineHubs.includes(dest.id));
+  const metroInterchange =
+    (purpleLineHubs.includes(origin.id) && greenLineHubs.includes(dest.id)) ||
+    (greenLineHubs.includes(origin.id) && purpleLineHubs.includes(dest.id));
 
   const hasDirectMetro = bothPurple || bothGreen;
   const hasMetro = hasDirectMetro || metroInterchange;
 
-  // Decide mode: if user explicitly requested 'bus' or 'metro', respect it; otherwise pick best
+  // Decide mode: respect explicit request when supported; fallback cleanly for non-Metro routes
   let chosenMode = "METRO";
-  if (preferredMode === "BUS" || !hasMetro) {
+  if (preferredMode === "BUS_AC") {
+    chosenMode = "BUS_AC";
+  } else if (preferredMode === "BUS" || !hasMetro) {
     chosenMode = "BUS";
   } else if (preferredMode === "METRO") {
     chosenMode = "METRO";
   } else {
-    // Default: Metro if available and fast, Bus for ORR like Silk Board -> Hebbal / Marathahalli
-    if (origin.id === "silk_board" || dest.id === "silk_board" || 
-        origin.id === "koramangala" || dest.id === "koramangala" ||
-        origin.id === "marathahalli" || dest.id === "marathahalli") {
+    // Default: Bus on ORR corridors, Metro where rapid rail exists
+    if (
+      origin.id === "silk_board" || dest.id === "silk_board" ||
+      origin.id === "koramangala" || dest.id === "koramangala" ||
+      origin.id === "marathahalli" || dest.id === "marathahalli"
+    ) {
       chosenMode = "BUS";
     } else {
       chosenMode = hasMetro ? "METRO" : "BUS";
     }
   }
 
-  // Realistic Fare Calculation: ₹10 to ₹60 based on distance
+  // Realistic Fare Calculation: ₹10 to ₹60 based on distance and mode
   let fare = 15;
   if (chosenMode === "METRO") {
     if (distKm <= 3) fare = 15;
@@ -326,8 +355,14 @@ export function calculateRoute(originId, destId, preferredMode = null) {
     else if (distKm <= 12) fare = 35;
     else if (distKm <= 18) fare = 45;
     else fare = 60;
+  } else if (chosenMode === "BUS_AC") {
+    if (distKm <= 3) fare = 20;
+    else if (distKm <= 7) fare = 30;
+    else if (distKm <= 14) fare = 40;
+    else if (distKm <= 20) fare = 50;
+    else fare = 60;
   } else {
-    // BMTC Bus fare
+    // BMTC Ordinary Bus fare
     if (distKm <= 3) fare = 10;
     else if (distKm <= 7) fare = 18;
     else if (distKm <= 14) fare = 25;
@@ -335,12 +370,12 @@ export function calculateRoute(originId, destId, preferredMode = null) {
     else fare = 40;
   }
 
-  // Bus route or Metro details
-  let lineOrBusNumber = "500D (Hebbal - Silk Board)";
-  let routeColor = chosenMode === "METRO" ? "#7B1FA2" : "#0288D1";
-  let modeTitle = chosenMode === "METRO" ? "Namma Metro" : "BMTC Ordinary & Vajra";
+  let lineOrBusNumber;
+  let routeColor;
+  let modeTitle;
 
   if (chosenMode === "METRO") {
+    modeTitle = "Namma Metro";
     if (bothPurple) {
       lineOrBusNumber = "Purple Line (Chellaghatta - Whitefield)";
       routeColor = "#7B1FA2";
@@ -351,18 +386,35 @@ export function calculateRoute(originId, destId, preferredMode = null) {
       lineOrBusNumber = "Purple ⇄ Green Line (Interchange @ Majestic)";
       routeColor = "#512DA8";
     }
+  } else if (chosenMode === "BUS_AC") {
+    modeTitle = "BMTC Vajra AC Volvo";
+    lineOrBusNumber = pickBusRoute(origin, dest, true);
+    routeColor = "#0369A1";
   } else {
-    // Pick appropriate BMTC route
-    if (origin.id === "majestic" && dest.id === "whitefield") lineOrBusNumber = "335E (Majestic - ITPL)";
-    else if (origin.id === "majestic" && dest.id === "electronic_city") lineOrBusNumber = "356C (Majestic - E-City)";
-    else if (origin.id === "majestic" && dest.id === "jayanagar") lineOrBusNumber = "215H (Majestic - Jayanagar 4th Block)";
-    else if (origin.id === "silk_board" || dest.id === "silk_board") lineOrBusNumber = "500D (Silk Board - Hebbal ORR)";
-    else if (origin.id === "marathahalli" || dest.id === "marathahalli") lineOrBusNumber = "500CA (Tin Factory - Silk Board)";
-    else if (origin.id === "indiranagar" && dest.id === "majestic") lineOrBusNumber = "138 / 314A (Indiranagar - Majestic)";
-    else lineOrBusNumber = `${origin.popularBuses[0] || "500D"} (Direct Link)`;
+    modeTitle = "BMTC Bus";
+    lineOrBusNumber = pickBusRoute(origin, dest, false);
+    routeColor = "#0288D1";
   }
 
-  const durationMin = Math.max(12, Math.round(distKm * (chosenMode === "METRO" ? 2.1 : 3.4)));
+  // Meaningful alternate mode (Metro when available, else AC Vajra <-> Ordinary Bus)
+  let alternateMode;
+  let alternateLabel;
+  if (chosenMode === "METRO") {
+    alternateMode = "BUS";
+    alternateLabel = "BMTC Bus";
+  } else if (hasMetro) {
+    alternateMode = "METRO";
+    alternateLabel = "Namma Metro";
+  } else if (chosenMode === "BUS") {
+    alternateMode = "BUS_AC";
+    alternateLabel = "AC Vajra Bus";
+  } else {
+    alternateMode = "BUS";
+    alternateLabel = "BMTC Bus";
+  }
+
+  const speedFactor = chosenMode === "METRO" ? 2.1 : chosenMode === "BUS_AC" ? 3.0 : 3.4;
+  const durationMin = Math.max(12, Math.round(distKm * speedFactor));
 
   return {
     origin,
@@ -374,6 +426,8 @@ export function calculateRoute(originId, destId, preferredMode = null) {
     routeColor,
     fare,
     durationMin,
-    alternateMode: chosenMode === "METRO" ? "BUS" : "METRO"
+    hasMetro,
+    alternateMode,
+    alternateLabel
   };
 }

@@ -1,8 +1,19 @@
 {
   "name": "namma-voice-ticket",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
+  "contributors": [
+    {
+      "name": "Vamshi434Krishna",
+      "email": "vamshikrishna43496@gmail.com",
+      "url": "https://github.com/Vamshi434Krishna"
+    },
+    {
+      "name": "Y Vishnu Reddy (YVR-1020)",
+      "url": "https://github.com/YVR-1020"
+    }
+  ],
   "scripts": {
     "dev": "vite",
     "build": "vite build",
